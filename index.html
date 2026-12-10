@@ -76,57 +76,80 @@
   let yaw = 0, pitch = -0.08;
   const gyroButton = document.getElementById('gyroBtn');
   function gyroStatus(text) { message.textContent = text; }
-  function shortestAngleDelta(current, base) {
-    // Keep angular changes continuous when the sensor wraps at +/-180 degrees.
-    let d = current - base;
-    while (d > Math.PI) d -= Math.PI * 2;
-    while (d < -Math.PI) d += Math.PI * 2;
-    return d;
-  }
-
+  let gyroBaseQuaternion = null;
   let gyroTargetYaw = 0;
   let gyroTargetPitch = -0.08;
+
+  const deviceEuler = new THREE.Euler();
+  const deviceQuaternion = new THREE.Quaternion();
+  const screenQuaternion = new THREE.Quaternion();
+  const cameraCorrection = new THREE.Quaternion().setFromEuler(
+    new THREE.Euler(-Math.PI / 2, 0, 0, 'XYZ')
+  );
+  const forwardVector = new THREE.Vector3(0, 0, -1);
+
+  function makeDeviceQuaternion(alpha, beta, gamma) {
+    // DeviceOrientation uses intrinsic Z-X'-Y'' rotations.
+    deviceEuler.set(beta, alpha, -gamma, 'ZXY');
+    deviceQuaternion.setFromEuler(deviceEuler);
+
+    const angle = (screen.orientation && typeof screen.orientation.angle === 'number')
+      ? screen.orientation.angle
+      : (typeof window.orientation === 'number' ? window.orientation : 0);
+
+    screenQuaternion.setFromAxisAngle(
+      new THREE.Vector3(0, 0, 1),
+      -THREE.MathUtils.degToRad(angle)
+    );
+
+    return deviceQuaternion.clone()
+      .multiply(cameraCorrection)
+      .multiply(screenQuaternion);
+  }
 
   function onOrientation(e) {
     if (e.alpha == null || e.beta == null || e.gamma == null) return;
     gyroEvents++;
 
-    const alpha = e.alpha * Math.PI / 180;
-    const beta = e.beta * Math.PI / 180;
-    const gamma = e.gamma * Math.PI / 180;
+    const currentQ = makeDeviceQuaternion(
+      THREE.MathUtils.degToRad(e.alpha),
+      THREE.MathUtils.degToRad(e.beta),
+      THREE.MathUtils.degToRad(e.gamma)
+    );
 
-    // Capture a fresh neutral pose when gyro is enabled, preventing a jump on activation.
-    if (!gyroBase) {
-      gyroBase = { alpha, beta, gamma, yaw, pitch };
+    // Establish the current phone pose as the neutral view when gyro is enabled.
+    if (!gyroBaseQuaternion) {
+      gyroBaseQuaternion = currentQ.clone();
       gyroTargetYaw = yaw;
       gyroTargetPitch = pitch;
     }
 
-    const screenAngle = (screen.orientation && typeof screen.orientation.angle === 'number')
-      ? screen.orientation.angle
-      : (typeof window.orientation === 'number' ? window.orientation : 0);
+    // Compare current orientation with the neutral orientation, rather than
+    // assuming alpha/beta/gamma map directly to screen axes.
+    const deltaQ = currentQ.clone().multiply(gyroBaseQuaternion.clone().invert());
+    const lookDirection = forwardVector.clone().applyQuaternion(deltaQ).normalize();
 
-    const yawDelta = shortestAngleDelta(alpha, gyroBase.alpha);
+    // Horizontal direction is deliberately inverted from the previous test:
+    // turning the phone right should make the view turn right.
+    const relativeYaw = Math.atan2(lookDirection.x, -lookDirection.z);
+    const relativePitch = Math.asin(THREE.MathUtils.clamp(lookDirection.y, -1, 1));
 
-    // In landscape, the phone's physical pitch axis maps to gamma rather than beta.
-    let pitchDelta;
-    if (Math.abs(screenAngle) === 90 || Math.abs(screenAngle) === 270) {
-      pitchDelta = shortestAngleDelta(gamma, gyroBase.gamma);
-      if (screenAngle === 90 || screenAngle === -270) pitchDelta = -pitchDelta;
-    } else {
-      pitchDelta = shortestAngleDelta(beta, gyroBase.beta);
-    }
+    gyroTargetYaw = yaw - relativeYaw;
+    gyroTargetPitch = THREE.MathUtils.clamp(pitch + relativePitch, -0.85, 0.55);
 
-    gyroTargetYaw = gyroBase.yaw - yawDelta;
-    gyroTargetPitch = THREE.MathUtils.clamp(gyroBase.pitch - pitchDelta * 0.7, -0.85, 0.55);
-
-    // Smooth the camera target to remove sensor jitter and sudden one-frame spikes.
-    const smoothing = 0.18;
-    yaw += shortestAngleDelta(gyroTargetYaw, yaw) * smoothing;
+    // Smooth both axes to suppress sensor jitter without swallowing slow tilts.
+    const smoothing = 0.22;
+    let yawDiff = gyroTargetYaw - yaw;
+    while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+    while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+    yaw += yawDiff * smoothing;
     pitch += (gyroTargetPitch - pitch) * smoothing;
 
-    if (gyroEvents === 1) gyroStatus('Motion sensor connected. Move your phone gently to look around.');
+    if (gyroEvents === 1) {
+      gyroStatus('Motion sensor connected. Turn the phone left/right and tilt it up/down.');
+    }
   }
+
   async function enableGyro() {
     try {
       if (!('DeviceOrientationEvent' in window)) {
@@ -141,7 +164,7 @@
         }
       }
       gyroEvents = 0;
-      gyroBase = null;
+      gyroBaseQuaternion = null;
       window.addEventListener('deviceorientation', onOrientation, true);
       gyroOn = true;
       gyroButton.textContent = 'Gyro: ON';
@@ -160,7 +183,7 @@
     window.removeEventListener('deviceorientation', onOrientation, true);
     clearTimeout(gyroWatchdog);
     gyroOn = false;
-    gyroBase = null;
+    gyroBaseQuaternion = null;
     gyroButton.textContent = 'Gyro: OFF';
     gyroStatus('Gyro off. You can still drag the right side to look around.');
   }
@@ -300,7 +323,7 @@
   });
 
   document.getElementById('resetBtn').addEventListener('click',()=>{
-    player.position.set(0,0,9);yaw=0;pitch=-.08;jumpV=0;grounded=true;gyroBase=null;
+    player.position.set(0,0,9);yaw=0;pitch=-.08;jumpV=0;grounded=true;gyroBaseQuaternion=null;
     if(collected){collected=false;scene.add(orb);scene.add(orbLight);}
     message.textContent='World reset. Explore the island!';
   });
