@@ -126,18 +126,22 @@
 
     // Compare current orientation with the neutral orientation, rather than
     // assuming alpha/beta/gamma map directly to screen axes.
-    // Work in the neutral camera's LOCAL frame. This keeps pitch tied to
-    // the camera's horizontal axis, rather than the phone/world vertical axis.
+    // Compare the phone's current pose to its neutral pose, then inspect
+    // only the direction the camera is facing. A roll around the viewing
+    // direction cannot change this vector, so it is deliberately discarded.
     const deltaQ = gyroBaseQuaternion.clone().invert().multiply(currentQ);
-    const relativeEuler = new THREE.Euler().setFromQuaternion(deltaQ, 'YXZ');
+    const viewForward = new THREE.Vector3(0, 0, -1).applyQuaternion(deltaQ).normalize();
 
-    // Keep the already-correct horizontal response, but extract vertical tilt
-    // from local X rotation. Euler order YXZ separates pitch from roll.
-    const relativeYaw = relativeEuler.y;
-    const relativePitch = relativeEuler.x;
+    // Extract heading and elevation from the forward vector, not Euler roll.
+    // This prevents the horizon from banking when the phone is tilted up/down.
+    const relativeYaw = Math.atan2(viewForward.x, -viewForward.z);
+    const relativePitch = Math.atan2(
+      viewForward.y,
+      Math.sqrt(viewForward.x * viewForward.x + viewForward.z * viewForward.z)
+    );
 
     gyroTargetYaw = yaw - relativeYaw;
-    gyroTargetPitch = THREE.MathUtils.clamp(pitch - relativePitch, -0.85, 0.55);
+    gyroTargetPitch = THREE.MathUtils.clamp(pitch + relativePitch, -0.85, 0.55);
 
     // Smooth both axes to suppress sensor jitter without swallowing slow tilts.
     const smoothing = 0.22;
