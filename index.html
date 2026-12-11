@@ -1,200 +1,320 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<meta name="theme-color" content="#101827">
-<title>Project-ELAR · threeVR Gyro Test</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#101a22">
+<title>Project-ELAR — First-Person Island Explorer</title>
 <style>
-:root{color-scheme:dark;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-*{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101827;color:#eef4ff}
-#view{position:fixed;inset:0}
-canvas{display:block;width:100%;height:100%;touch-action:none}
-.panel{position:fixed;z-index:2;left:12px;right:12px;top:12px;display:flex;gap:8px;align-items:flex-start;justify-content:space-between;pointer-events:none}
-.card{background:#101827d9;border:1px solid #ffffff24;border-radius:13px;padding:10px 12px;backdrop-filter:blur(10px);pointer-events:auto;max-width:min(440px,calc(100vw - 24px))}
-h1{font-size:14px;margin:0 0 5px;font-weight:750}
-.sub{font-size:11px;color:#aebdd2}
-.controls{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
-button{border:1px solid #ffffff30;border-radius:9px;background:#263750;color:#fff;padding:9px 11px;font-weight:650;font-size:12px}
-button.primary{background:#176b58;border-color:#2b9a7e}
-button:disabled{opacity:.5}
-#status{font-size:12px;margin-top:7px;color:#c6d5e9}
-#readout{position:fixed;z-index:2;left:12px;bottom:12px;max-width:calc(100vw - 24px);font:11px/1.55 ui-monospace,monospace;color:#dce8f8;white-space:pre-wrap}
-#hint{position:fixed;z-index:2;right:12px;bottom:12px;max-width:48vw;text-align:right;font-size:11px;color:#c4d2e6;background:#101827b8;border-radius:10px;padding:8px}
-@media(orientation:portrait){#hint:after{content:" Rotate your phone to landscape for the intended test.";}}
+  * { box-sizing: border-box; }
+  html, body { margin:0; width:100%; height:100%; overflow:hidden; background:#101a22; color:#fff; font-family:system-ui,-apple-system,Segoe UI,sans-serif; touch-action:none; }
+  #game { position:fixed; inset:0; }
+  canvas { display:block; width:100%; height:100%; }
+  #top {
+    position:fixed; top:env(safe-area-inset-top, 8px); left:10px; right:10px;
+    display:flex; align-items:flex-start; justify-content:space-between; gap:8px; pointer-events:none;
+  }
+  .panel { background:rgba(7,15,22,.62); border:1px solid rgba(255,255,255,.16); border-radius:13px; padding:8px 11px; backdrop-filter:blur(8px); font-size:12px; line-height:1.35; }
+  #status { max-width:62%; }
+  #actions { display:flex; gap:7px; pointer-events:auto; }
+  button { border:1px solid rgba(255,255,255,.25); color:white; background:rgba(10,22,30,.78); border-radius:12px; padding:10px 12px; font-weight:650; font-size:12px; min-height:40px; }
+  button:active { background:#287d72; }
+  #hint { position:fixed; top:72px; left:50%; transform:translateX(-50%); white-space:nowrap; max-width:92vw; overflow:hidden; text-overflow:ellipsis; }
+  #leftPad { position:fixed; left:18px; bottom:calc(22px + env(safe-area-inset-bottom)); width:128px; height:128px; border-radius:50%; background:rgba(5,14,20,.35); border:1px solid rgba(255,255,255,.25); touch-action:none; }
+  #stick { position:absolute; left:39px; top:39px; width:50px; height:50px; border-radius:50%; background:rgba(220,244,238,.72); border:2px solid rgba(255,255,255,.8); box-shadow:0 3px 14px #0008; }
+  #rightControls { position:fixed; right:18px; bottom:calc(22px + env(safe-area-inset-bottom)); display:grid; grid-template-columns:64px 64px; gap:9px; }
+  #rightControls button { width:64px; height:58px; padding:4px; border-radius:17px; font-size:11px; }
+  #lookArea { position:fixed; right:0; top:20%; width:55%; height:58%; z-index:1; touch-action:none; }
+  #leftPad, #rightControls, #top { z-index:3; }
+  #hint { z-index:2; }
+  #crosshair { position:fixed; left:50%; top:50%; width:7px; height:7px; margin:-3px; border:1px solid #ffffffaa; border-radius:50%; pointer-events:none; z-index:2; }
+  #message { position:fixed; left:50%; bottom:calc(164px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:#07131ddd; border:1px solid #ffffff30; border-radius:12px; padding:8px 12px; font-size:12px; max-width:85vw; text-align:center; z-index:4; }
+  @media (orientation:landscape) {
+    #leftPad { width:116px; height:116px; }
+    #stick { left:34px; top:34px; }
+    #rightControls { grid-template-columns:62px 62px; }
+    #message { bottom:135px; }
+  }
 </style>
 </head>
 <body>
-<div id="view"></div>
-<div class="panel">
- <section class="card">
-  <h1>Project-ELAR · threeVR orientation test</h1>
-  <div class="sub">Standalone camera test · based on richtr/threeVR orientation math</div>
-  <div class="controls">
-   <button id="enable" class="primary">Enable gyro</button>
-   <button id="recal">Recalibrate</button>
-   <button id="disable">Disable gyro</button>
+<div id="game"></div>
+<div id="top">
+  <div id="status" class="panel"><strong>PROJECT-ELAR · FIRST-PERSON ISLAND EXPLORER</strong><br><span id="coords">Loading world…</span></div>
+  <div id="actions">
+    <button id="gyroBtn">Gyro: OFF</button>
+    <button id="resetBtn">Reset View</button>
   </div>
-  <div id="status">Gyro is off. Tap Enable gyro and grant motion access if asked.</div>
- </section>
 </div>
-<div id="readout" class="card">Waiting for sensor data…</div>
-<div id="hint">Move phone slowly. Look up/down, left/right, then tilt the phone sideways to check roll.</div>
-<script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+<div id="hint" class="panel">First-person view · Left pad: move · Gyro or drag: look</div>
+<div id="lookArea" aria-label="Drag here to look around"></div>
+<div id="crosshair"></div>
+<div id="leftPad"><div id="stick"></div></div>
+<div id="rightControls">
+  <button id="jumpBtn">JUMP</button>
+  <button id="interactBtn">PICK UP</button>
+</div>
+<div id="message">First-person island test. Find the glowing orb and tap PICK UP.</div>
 
-const host=document.getElementById('view');
-const statusEl=document.getElementById('status');
-const readout=document.getElementById('readout');
-const enableBtn=document.getElementById('enable');
-const disableBtn=document.getElementById('disable');
-const recalBtn=document.getElementById('recal');
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(() => {
+  const game = document.getElementById('game');
+  const message = document.getElementById('message');
+  const coords = document.getElementById('coords');
+  if (!window.THREE) {
+    message.textContent = '3D library did not load. Connect to the internet and refresh this page.';
+    return;
+  }
 
-const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x101827);
-scene.fog=new THREE.Fog(0x101827,18,55);
-const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,100);
-camera.position.set(0,0,0);
-const renderer=new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-renderer.setSize(innerWidth,innerHeight);
-host.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x9bcbd1);
+  scene.fog = new THREE.Fog(0x9bcbd1, 24, 75);
+  const camera = new THREE.PerspectiveCamera(68, innerWidth/innerHeight, 0.1, 150);
+  const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  game.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xddeeff,0x334455,2.0));
-const light=new THREE.DirectionalLight(0xffffff,2.2);light.position.set(3,5,4);scene.add(light);
+  scene.add(new THREE.HemisphereLight(0xe8f7ff, 0x526044, 1.55));
+  const sun = new THREE.DirectionalLight(0xfff0cf, 2.0);
+  sun.position.set(-12, 22, 10);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024,1024);
+  sun.shadow.camera.left=-28; sun.shadow.camera.right=28; sun.shadow.camera.top=28; sun.shadow.camera.bottom=-28;
+  scene.add(sun);
 
-// A readable 360-degree test room: colored direction markers and a central object.
-const floor=new THREE.Mesh(new THREE.CircleGeometry(18,64),new THREE.MeshStandardMaterial({color:0x243448,roughness:1}));
-floor.rotation.x=-Math.PI/2;floor.position.y=-3;scene.add(floor);
-const grid=new THREE.GridHelper(36,36,0x66809b,0x34485f);grid.position.y=-2.98;scene.add(grid);
-const colors=[0xff5555,0x55aaff,0x66dd99,0xffcc55,0xc58bff,0xffffff,0xff8844,0x55dddd];
-for(let i=0;i<8;i++){
- const a=i*Math.PI/4, x=Math.sin(a)*11, z=-Math.cos(a)*11;
- const group=new THREE.Group();group.position.set(x,0,z);group.lookAt(0,0,0);scene.add(group);
- const pole=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,2.3,8),new THREE.MeshStandardMaterial({color:colors[i]}));pole.position.y=1.1;group.add(pole);
- const marker=new THREE.Mesh(new THREE.BoxGeometry(1.25,.55,.12),new THREE.MeshStandardMaterial({color:colors[i],emissive:colors[i],emissiveIntensity:.15}));marker.position.y=2.35;group.add(marker);
- const canvas=document.createElement('canvas');canvas.width=256;canvas.height=128;
- const ctx=canvas.getContext('2d');ctx.fillStyle='#ffffff';ctx.font='bold 62px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
- const labels=['NORTH','NE','EAST','SE','SOUTH','SW','WEST','NW'];ctx.fillText(labels[i],128,64);
- const tex=new THREE.CanvasTexture(canvas);
- const sign=new THREE.Mesh(new THREE.PlaneGeometry(3,1.5),new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide}));
- sign.position.set(0,3.5,0);group.add(sign);
-}
-const axes=new THREE.AxesHelper(2);axes.position.set(0,-2,0);scene.add(axes);
-const center=new THREE.Mesh(new THREE.TorusKnotGeometry(.8,.25,100,12),new THREE.MeshStandardMaterial({color:0xf2bd62,metalness:.25,roughness:.35}));
-center.position.set(0,0,-5);scene.add(center);
+  const mat = (color, roughness=1, metalness=0) => new THREE.MeshStandardMaterial({color, roughness, metalness});
+  const grass = mat(0x4c8053), darkGrass=mat(0x315d43), pathMat=mat(0xb7a078), wood=mat(0x765039), roof=mat(0x713f36), stone=mat(0x7d8b89), water= new THREE.MeshStandardMaterial({color:0x278eaa, roughness:.24, metalness:.12, transparent:true, opacity:.88});
+  const island = new THREE.Mesh(new THREE.CylinderGeometry(27,29,2,64), grass);
+  island.position.y=-1.1; island.receiveShadow=true; scene.add(island);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(27,64), grass);
+  ground.rotation.x=-Math.PI/2; ground.position.y=-.08; ground.receiveShadow=true; scene.add(ground);
 
-// threeVR-style quaternion transform. Device angles are allowed to be zero.
-const deviceEuler=new THREE.Euler();
-const screenQuat=new THREE.Quaternion();
-const worldQuat=new THREE.Quaternion(-Math.SQRT1_2,0,0,Math.SQRT1_2);
-const sensorQuat=new THREE.Quaternion();
-const baseQuat=new THREE.Quaternion();
-const viewOffset=new THREE.Quaternion();
-const manualEuler=new THREE.Euler(0,0,0,'YXZ');
-let latest={alpha:null,beta:null,gamma:null};
-let sensorSeen=false, gyroOn=false, calibrated=false;
-let screenAngle=0, manualYaw=0, manualPitch=0;
-let lastEventAt=0, permissionText='not requested';
+  // Curving path
+  const pathPts = [new THREE.Vector3(0,.015,10),new THREE.Vector3(2,.015,6),new THREE.Vector3(1,.015,2),new THREE.Vector3(-3,.015,-2),new THREE.Vector3(-5,.015,-7)];
+  const pathCurve = new THREE.CatmullRomCurve3(pathPts);
+  const path = new THREE.Mesh(new THREE.TubeGeometry(pathCurve,48,1.05,8,false),pathMat);
+  path.position.y=-.015; scene.add(path);
 
-function getScreenAngle(){
- if(screen.orientation && Number.isFinite(screen.orientation.angle)) return screen.orientation.angle;
- return Number.isFinite(window.orientation)?window.orientation:0;
-}
-function makeDeviceQuaternion(alpha,beta,gamma,angle){
- const d=Math.PI/180;
- deviceEuler.set(beta*d,alpha*d,-gamma*d,'YXZ');
- sensorQuat.setFromEuler(deviceEuler);
- const half=-(angle*d)/2;
- screenQuat.set(0,Math.sin(half),0,Math.cos(half));
- sensorQuat.multiply(screenQuat).multiply(worldQuat);
- return sensorQuat;
-}
-function updateOrientation(){
- if(latest.alpha===null||latest.beta===null||latest.gamma===null)return;
- screenAngle=getScreenAngle();
- makeDeviceQuaternion(latest.alpha,latest.beta,latest.gamma,screenAngle);
- if(!calibrated){baseQuat.copy(sensorQuat);calibrated=true;}
- // Keep the initial direction as the neutral view; this is a relative orientation test.
- viewOffset.copy(baseQuat).invert().multiply(sensorQuat);
- // Manual drag is an additive camera offset, not a replacement for sensor data.
- manualEuler.set(manualPitch,manualYaw,0,'YXZ');
- const manualQ=new THREE.Quaternion().setFromEuler(manualEuler);
- camera.quaternion.copy(viewOffset).premultiply(manualQ);
-}
-function onOrientation(e){
- latest={alpha:e.alpha,beta:e.beta,gamma:e.gamma};
- sensorSeen=true;lastEventAt=Date.now();updateOrientation();renderReadout();
-}
-function renderReadout(){
- const age=lastEventAt?((Date.now()-lastEventAt)/1000).toFixed(1)+'s':'—';
- const e=new THREE.Euler().setFromQuaternion(camera.quaternion,'YXZ');
- const deg=v=>(v*180/Math.PI).toFixed(1)+'°';
- readout.textContent=
- `SENSOR  α ${latest.alpha===null?'—':latest.alpha.toFixed(1)}  β ${latest.beta===null?'—':latest.beta.toFixed(1)}  γ ${latest.gamma===null?'—':latest.gamma.toFixed(1)}\n`+
- `CAMERA  yaw ${deg(e.y)}  pitch ${deg(e.x)}  roll ${deg(e.z)}\n`+
- `SCREEN  ${screenAngle}°   DATA AGE  ${age}\n`+
- `PERMISSION  ${permissionText}   GYRO  ${gyroOn?'ON':'OFF'}\n`+
- `NOTE  Roll is shown, not suppressed, in this baseline test.`;
-}
-function onScreenChange(){screenAngle=getScreenAngle();calibrated=false;updateOrientation();statusEl.textContent='Screen orientation changed. Recalibrate if the view jumps.';}
-async function enableGyro(){
- if(!('DeviceOrientationEvent' in window)){statusEl.textContent='This browser does not expose DeviceOrientationEvent.';return;}
- try{
-  if(typeof DeviceOrientationEvent.requestPermission==='function'){
-   const result=await DeviceOrientationEvent.requestPermission();
-   permissionText=result;
-   if(result!=='granted'){statusEl.textContent='Motion permission was not granted.';return;}
-  }else permissionText='browser-managed';
-  window.addEventListener('deviceorientation',onOrientation,true);
-  gyroOn=true;calibrated=false;
-  statusEl.textContent='Gyro enabled. Hold the phone still, then tap Recalibrate.';
-  enableBtn.disabled=true;disableBtn.disabled=false;
- }catch(err){permissionText='error';statusEl.textContent='Could not enable motion: '+err.message;}
- renderReadout();
-}
-function disableGyro(){
- window.removeEventListener('deviceorientation',onOrientation,true);
- gyroOn=false;calibrated=false;enableBtn.disabled=false;disableBtn.disabled=true;
- statusEl.textContent='Gyro disabled. Touch-drag remains available.';
- renderReadout();
-}
-function recalibrate(){
- if(latest.alpha===null){statusEl.textContent='No sensor reading yet. Enable gyro and move the phone first.';return;}
- calibrated=false;updateOrientation();statusEl.textContent='Neutral direction recalibrated.';
-}
-enableBtn.addEventListener('click',enableGyro);
-disableBtn.addEventListener('click',disableGyro);
-recalBtn.addEventListener('click',recalibrate);
-disableBtn.disabled=true;
-window.addEventListener('orientationchange',onScreenChange);
-if(screen.orientation)screen.orientation.addEventListener?.('change',onScreenChange);
+  // River ribbon
+  const river = new THREE.Mesh(new THREE.BoxGeometry(7,.12,34), water);
+  river.position.set(12,.02,-3); river.rotation.y=.18; scene.add(river);
+  for(let i=0;i<13;i++){
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(.45+Math.random()*.35,0),stone);
+    rock.position.set(8.1+Math.random()*1.2,.05,-17+i*2.5); rock.castShadow=true; scene.add(rock);
+  }
 
-// Pointer drag fallback / fine adjustment.
-let dragging=false,lastX=0,lastY=0;
-renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId);});
-renderer.domElement.addEventListener('pointermove',e=>{
- if(!dragging)return;
- const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;
- manualYaw-=dx*.004;manualPitch=Math.max(-1.35,Math.min(1.35,manualPitch-dy*.004));
- if(!gyroOn){manualEuler.set(manualPitch,manualYaw,0,'YXZ');camera.quaternion.setFromEuler(manualEuler);}
- else updateOrientation();
-});
-function stopDrag(){dragging=false;}
-renderer.domElement.addEventListener('pointerup',stopDrag);
-renderer.domElement.addEventListener('pointercancel',stopDrag);
+  // House
+  const house = new THREE.Group(); house.position.set(-7,0,-8); scene.add(house);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(6,3.5,5),wood); body.position.y=1.75; body.castShadow=true; body.receiveShadow=true; house.add(body);
+  const roofMesh = new THREE.Mesh(new THREE.ConeGeometry(4.5,2.6,4),roof); roofMesh.position.y=4.7; roofMesh.rotation.y=Math.PI/4; roofMesh.castShadow=true; house.add(roofMesh);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.15,2.2,.12),mat(0x35271f)); door.position.set(0,1.1,2.56); house.add(door);
+  const winMat = new THREE.MeshStandardMaterial({color:0xa9e4e9,emissive:0x244b50,roughness:.2});
+  for(const x of [-1.8,1.8]) { const w=new THREE.Mesh(new THREE.BoxGeometry(1.05,1,.12),winMat); w.position.set(x,2.1,2.56); house.add(w); }
 
-function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);}
-window.addEventListener('resize',resize);
-function animate(){
- requestAnimationFrame(animate);
- center.rotation.x+=.002;center.rotation.y+=.004;
- renderer.render(scene,camera);
- if(gyroOn)renderReadout();
-}
-animate();
-renderReadout();
+  // Trees and rocks
+  function tree(x,z,s=1){
+    const g=new THREE.Group(); g.position.set(x,0,z); g.scale.setScalar(s);
+    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.22,.34,2.2,7),wood); trunk.position.y=1.1; trunk.castShadow=true; g.add(trunk);
+    const crown=new THREE.Mesh(new THREE.ConeGeometry(1.45,3.5,8),darkGrass); crown.position.y=3.1; crown.castShadow=true; crown.receiveShadow=true; g.add(crown);
+    const crown2=new THREE.Mesh(new THREE.ConeGeometry(1.1,2.8,8),grass); crown2.position.y=4.1; crown2.castShadow=true; g.add(crown2);
+    scene.add(g);
+  }
+  for(let i=0;i<48;i++){
+    const a=Math.random()*Math.PI*2, r=9+Math.random()*15;
+    const x=Math.cos(a)*r, z=Math.sin(a)*r;
+    if(Math.abs(x+7)<5 && Math.abs(z+8)<5) continue;
+    if(x>8 && x<16) continue;
+    if(Math.abs(x)<3 && z>0) continue;
+    tree(x,z,.72+Math.random()*.55);
+  }
+  for(let i=0;i<16;i++){
+    const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.35+Math.random()*.7,0),stone);
+    const a=Math.random()*Math.PI*2, r=5+Math.random()*20;
+    rock.position.set(Math.cos(a)*r,.1,Math.sin(a)*r); rock.scale.y=.6; rock.castShadow=true; scene.add(rock);
+  }
+
+  // Player
+  const player = new THREE.Group(); scene.add(player);
+  const shirt=mat(0x287b91), skin=mat(0xd9a27e), pants=mat(0x26384b), boots=mat(0x332b25);
+  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.48,.9,4,8),shirt); torso.position.y=1.45; torso.castShadow=true; player.add(torso);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.34,16,12),skin); head.position.y=2.45; head.castShadow=true; player.add(head);
+  const legs=[];
+  for(const x of [-.23,.23]){ const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.18,.62,3,7),pants); leg.position.set(x,.55,0); leg.castShadow=true; player.add(leg); legs.push(leg); }
+  player.position.set(0,0,9);
+  player.visible=false; // First-person camera: retain movement anchor, hide avatar.
+
+  // Glowing pickup
+  const orbMat = new THREE.MeshStandardMaterial({color:0x7cf5ff,emissive:0x20cde8,emissiveIntensity:2,metalness:.25,roughness:.2});
+  const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(.48,1),orbMat);
+  orb.position.set(3,1,-1); orb.castShadow=true; scene.add(orb);
+  const orbLight=new THREE.PointLight(0x46dfff,2.2,8); orbLight.position.copy(orb.position); scene.add(orbLight);
+  let collected=false;
+
+  let yaw=0, pitch=-.08, gyroOn=false, jumpV=0, grounded=true;
+  // threeVR-style quaternion orientation; zero-valued sensor axes are valid.
+  const deviceEuler=new THREE.Euler(), screenQuat=new THREE.Quaternion();
+  const worldQuat=new THREE.Quaternion(-Math.SQRT1_2,0,0,Math.SQRT1_2);
+  const sensorQuat=new THREE.Quaternion(), baseQuat=new THREE.Quaternion(), viewOffset=new THREE.Quaternion();
+  const manualEuler=new THREE.Euler(0,0,0,'YXZ'), manualQuat=new THREE.Quaternion();
+  let latest={alpha:null,beta:null,gamma:null}, calibrated=false, screenAngle=0;
+  let permissionText='not requested';
+  const move={x:0,y:0}; let lastTime=performance.now();
+  const forward = new THREE.Vector3(), right = new THREE.Vector3();
+  function getScreenAngle(){
+    if(screen.orientation && Number.isFinite(screen.orientation.angle)) return screen.orientation.angle;
+    return Number.isFinite(window.orientation)?window.orientation:0;
+  }
+  function makeDeviceQuaternion(alpha,beta,gamma,angle){
+    const d=Math.PI/180;
+    deviceEuler.set(beta*d,alpha*d,-gamma*d,'YXZ');
+    sensorQuat.setFromEuler(deviceEuler);
+    const half=-(angle*d)/2;
+    screenQuat.set(0,Math.sin(half),0,Math.cos(half));
+    sensorQuat.multiply(screenQuat).multiply(worldQuat);
+  }
+  function updateSensorView(){
+    if(latest.alpha===null || latest.beta===null || latest.gamma===null || !calibrated) return;
+    screenAngle=getScreenAngle();
+    makeDeviceQuaternion(latest.alpha,latest.beta,latest.gamma,screenAngle);
+    viewOffset.copy(baseQuat).invert().multiply(sensorQuat);
+    manualEuler.set(pitch,yaw,0,'YXZ');
+    manualQuat.setFromEuler(manualEuler);
+    camera.quaternion.copy(viewOffset).premultiply(manualQuat);
+  }
+  function updateCamera(){
+    camera.position.set(player.position.x,player.position.y+1.62,player.position.z);
+    if(gyroOn && calibrated) updateSensorView();
+    else { manualEuler.set(pitch,yaw,0,'YXZ'); camera.quaternion.setFromEuler(manualEuler); }
+  }
+
+  // Virtual movement pad
+  const pad=document.getElementById('leftPad'), stick=document.getElementById('stick');
+  let padPointer=null;
+  function padMove(e){
+    const r=pad.getBoundingClientRect(), cx=r.left+r.width/2, cy=r.top+r.height/2;
+    let dx=e.clientX-cx, dy=e.clientY-cy, len=Math.hypot(dx,dy), max=42;
+    if(len>max){dx=dx/len*max;dy=dy/len*max;}
+    stick.style.transform=`translate(${dx}px,${dy}px)`;
+    move.x=dx/max; move.y=-dy/max;
+  }
+  pad.addEventListener('pointerdown',e=>{padPointer=e.pointerId;pad.setPointerCapture(e.pointerId);padMove(e);});
+  pad.addEventListener('pointermove',e=>{if(e.pointerId===padPointer)padMove(e);});
+  function padEnd(e){if(e.pointerId===padPointer){padPointer=null;move.x=move.y=0;stick.style.transform='translate(0,0)';}}
+  pad.addEventListener('pointerup',padEnd); pad.addEventListener('pointercancel',padEnd);
+
+  // Swipe look area
+  const look=document.getElementById('lookArea'); let lookPointer=null, lastX=0,lastY=0;
+  look.addEventListener('pointerdown',e=>{lookPointer=e.pointerId;lastX=e.clientX;lastY=e.clientY;look.setPointerCapture(e.pointerId);});
+  look.addEventListener('pointermove',e=>{if(e.pointerId!==lookPointer||gyroOn)return; const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;yaw-=dx*.006;pitch=Math.max(-1.05,Math.min(.65,pitch-dy*.005));});
+  function lookEnd(e){if(e.pointerId===lookPointer)lookPointer=null;}
+  look.addEventListener('pointerup',lookEnd); look.addEventListener('pointercancel',lookEnd);
+
+  // Integrated threeVR-style gyro camera.
+  function onOrientation(e){
+    if(e.alpha==null || e.beta==null || e.gamma==null) return;
+    latest={alpha:e.alpha,beta:e.beta,gamma:e.gamma};
+    if(!calibrated){
+      makeDeviceQuaternion(latest.alpha,latest.beta,latest.gamma,getScreenAngle());
+      baseQuat.copy(sensorQuat); calibrated=true;
+    }
+    updateSensorView();
+  }
+  async function enableGyro(){
+    try{
+      if(!('DeviceOrientationEvent' in window)){message.textContent='This browser does not expose device orientation. Touch-look remains available.';return;}
+      if(typeof DeviceOrientationEvent.requestPermission==='function'){
+        const permission=await DeviceOrientationEvent.requestPermission();
+        permissionText=permission;
+        if(permission!=='granted'){message.textContent='Motion permission was not granted.';return;}
+      }else permissionText='browser-managed';
+      window.addEventListener('deviceorientation',onOrientation,true);
+      gyroOn=true;calibrated=false;
+      document.getElementById('gyroBtn').textContent='Gyro: ON';
+      message.textContent='Gyro enabled. Hold the phone in your preferred forward direction, then tap Reset View.';
+    }catch(err){permissionText='error';message.textContent='Could not enable gyro. Touch-look remains available.';}
+  }
+  function disableGyro(){
+    window.removeEventListener('deviceorientation',onOrientation,true);
+    gyroOn=false;calibrated=false;
+    document.getElementById('gyroBtn').textContent='Gyro: OFF';
+    message.textContent='Gyro off. Drag the right side to look around.';
+  }
+  document.getElementById('gyroBtn').addEventListener('click',()=>{if(!gyroOn) enableGyro(); else disableGyro();});
+  function recalibrateGyro(){
+    if(latest.alpha===null){message.textContent='No sensor reading yet. Enable gyro and move the phone first.';return;}
+    makeDeviceQuaternion(latest.alpha,latest.beta,latest.gamma,getScreenAngle());
+    baseQuat.copy(sensorQuat);calibrated=true;updateSensorView();
+    message.textContent='View recalibrated. Your current direction is forward.';
+  }
+  window.addEventListener('orientationchange',()=>{screenAngle=getScreenAngle();calibrated=false;});
+
+
+  function jump(){if(grounded){jumpV=7;grounded=false;}}
+  document.getElementById('jumpBtn').addEventListener('pointerdown',e=>{e.preventDefault();jump();});
+  document.getElementById('interactBtn').addEventListener('pointerdown',e=>{
+    e.preventDefault();
+    const d=player.position.distanceTo(orb.position);
+    if(!collected && d<3.2){collected=true;scene.remove(orb);scene.remove(orbLight);message.textContent='Nice! You picked up the energy orb. This is our first interaction test.';}
+    else if(collected){message.textContent='The orb is in your inventory. More interactions will come later.';}
+    else {message.textContent='Move closer to the glowing orb, then tap PICK UP.';}
+  });
+
+  document.getElementById('resetBtn').addEventListener('click',()=>{
+    player.position.set(0,0,9);
+  player.visible=false; // First-person camera: retain movement anchor, hide avatar.yaw=0;pitch=-.08;jumpV=0;grounded=true;gyroBase=null;
+    if(collected){collected=false;scene.add(orb);scene.add(orbLight);}
+    message.textContent='World reset. Explore the island!';
+  });
+
+  // Controller support: if a gamepad is connected to this phone, use left stick.
+  // A PC-connected receiver will be available to the game only when the game runs on that PC.
+  let gamepadSeen=false;
+  function readGamepad(){
+    const pads=navigator.getGamepads?navigator.getGamepads():[];
+    const gp=Array.from(pads).find(p=>p&&p.connected);
+    if(gp){
+      gamepadSeen=true;
+      const ax=gp.axes||[];
+      if(Math.hypot(ax[0]||0,ax[1]||0)>.16){move.x=ax[0];move.y=-(ax[1]||0);}
+      if(gp.buttons?.[0]?.pressed)jump();
+    }
+  }
+
+  function animate(now){
+    requestAnimationFrame(animate);
+    const dt=Math.min((now-lastTime)/1000,.04);lastTime=now;
+    readGamepad();
+    const speed=5.2;
+    const dx=move.x, dz=move.y;
+    if(Math.abs(dx)+Math.abs(dz)>.04){
+      const lookDir=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
+      lookDir.y=0; if(lookDir.lengthSq()<0.0001) lookDir.set(0,0,-1); lookDir.normalize();
+      const fx=lookDir.x, fz=lookDir.z;
+      const rx=-fz, rz=fx;
+      player.position.x+=(rx*dx+fx*dz)*speed*dt;
+      player.position.z+=(rz*dx+fz*dz)*speed*dt;
+      player.rotation.y=Math.atan2(rx*dx+fx*dz,rz*dx+fz*dz);
+    }
+    player.position.x=THREE.MathUtils.clamp(player.position.x,-23,23);
+    player.position.z=THREE.MathUtils.clamp(player.position.z,-23,23);
+    if(!grounded){player.position.y+=jumpV*dt;jumpV-=18*dt;if(player.position.y<=0){player.position.y=0;jumpV=0;grounded=true;}}
+    if(!collected){orb.rotation.y+=dt*1.2;orb.position.y=1+Math.sin(now*.002)*.18;orbLight.position.copy(orb.position);}
+    updateCamera();
+    coords.textContent=`Position: ${player.position.x.toFixed(1)}, ${player.position.z.toFixed(1)} · ${gyroOn?'Gyro camera':'Touch camera'}${gamepadSeen?' · Gamepad detected':''}`;
+    renderer.render(scene,camera);
+  }
+  requestAnimationFrame(animate);
+
+  addEventListener('resize',()=>{
+    camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+    renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.setSize(innerWidth,innerHeight);
+  });
+  message.textContent='First-person mode. Enable gyro to look around, or drag the right side. Use the left pad to move.';
+})();
 </script>
 </body>
 </html>
