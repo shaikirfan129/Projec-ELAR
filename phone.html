@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#101a22"><title>ELARION Phone VR View</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050b10;color:#f4fbfa;font:15px system-ui}
+#view{position:fixed;inset:0;background:#000;display:none}#remoteVideo{width:100%;height:100%;object-fit:contain;background:#000}
+#overlay{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:linear-gradient(145deg,#101a22,#193b3d)}
+main{width:min(440px,100%);background:#172832;border:1px solid #ffffff26;border-radius:22px;padding:22px;box-shadow:0 15px 50px #0008}
+h1{margin:0 0 6px;font-size:24px}.tag{color:#8bd2c2;font-size:11px;letter-spacing:.15em;font-weight:700}p{color:#b8c9cc;line-height:1.45}
+input,button{width:100%;padding:14px;border-radius:12px;border:1px solid #ffffff35;font:inherit;margin-top:10px}
+input{background:#0c1820;color:white;text-transform:uppercase;letter-spacing:.2em;text-align:center;font-size:22px}
+button{background:#287d72;color:white;font-weight:700}button:disabled{opacity:.45}
+#status{margin-top:14px;padding:12px;border-radius:10px;background:#0c1820;font-size:13px}
+#hud{position:fixed;left:10px;right:10px;top:env(safe-area-inset-top,10px);display:none;justify-content:space-between;align-items:center;gap:8px;pointer-events:none}
+#hud span{background:#07131dcc;padding:7px 10px;border-radius:9px;font-size:12px}#hud button{width:auto;margin:0;padding:8px 12px;pointer-events:auto}
+#noVideo{position:absolute;inset:0;display:grid;place-items:center;color:#b8c9cc;text-align:center;padding:24px}
+</style></head>
+<body>
+<div id="view"><video id="remoteVideo" autoplay playsinline muted></video><div id="noVideo">Waiting for the PC game stream…<br>Keep this page open.</div></div>
+<div id="hud"><span id="liveStatus">Connected · waiting for video</span><button id="full">Fullscreen</button></div>
+<div id="overlay"><main>
+<div class="tag">PROJECT ELARION · PHONE VR VIEW</div><h1>Wireless VR Viewer</h1>
+<p>Keep this page open on your phone. It receives the live game view from your PC while sending your phone's gyroscope orientation back to the game.</p>
+<input id="room" maxlength="8" placeholder="ROOM CODE" autocomplete="off" autocapitalize="characters">
+<button id="connect">Connect to PC</button><button id="start" disabled>Start phone tracking</button><button id="calibrate" disabled>Recalibrate forward direction</button>
+<div id="status">Not connected.</div>
+<p><small>Use landscape orientation for the best viewing experience. Motion permission is requested after tapping Start.</small></p>
+</main></div>
+<script>
+const $=id=>document.getElementById(id);
+let socket=null,active=false,lastSend=0,room='',pc=null,pendingIce=[];
+function status(t){$('status').textContent=t;$('liveStatus').textContent=t;}
+function send(obj){if(socket&&socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({...obj,room}));}
+function closePeer(){if(pc){pc.close();pc=null;}}
+$('connect').onclick=()=>{
+ room=$('room').value.trim().toUpperCase();
+ if(!/^[A-Z0-9_-]{4,8}$/.test(room)){status('Enter the 4–8 character code shown in PC Settings.');return;}
+ if(socket)socket.close();
+ const scheme=location.protocol==='https:'?'wss:':'ws:';
+ socket=new WebSocket(`${scheme}//${location.host}/ws`);
+ socket.onopen=()=>{send({type:'hello',role:'phone'});status('Connected to relay. Start phone tracking, then start Phone VR View on the PC.');$('start').disabled=false;};
+ socket.onmessage=async e=>{
+  let m;try{m=JSON.parse(e.data)}catch{return}
+  if(m.type==='peers'&&!m.desktop)status('Waiting for the PC game to connect.');
+  if(m.type==='rtc-offer'&&m.sdp){
+   try{
+    closePeer();pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+    pc.ontrack=ev=>{$('remoteVideo').srcObject=ev.streams[0];$('noVideo').style.display='none';$('view').style.display='block';$('hud').style.display='flex';$('overlay').style.display='none';$('remoteVideo').play().catch(()=>{});};
+    pc.onicecandidate=ev=>{if(ev.candidate)send({type:'rtc-ice',candidate:ev.candidate});};
+    pc.onconnectionstatechange=()=>status('Video link: '+pc.connectionState);
+    await pc.setRemoteDescription({type:'offer',sdp:m.sdp});
+    for(const candidate of pendingIce.splice(0)){try{await pc.addIceCandidate(candidate)}catch{}}
+    const answer=await pc.createAnswer();await pc.setLocalDescription(answer);
+    send({type:'rtc-answer',sdp:answer.sdp});status('Connecting live PC video…');
+   }catch(err){status('Video setup failed: '+err.message);}
+  }
+  if(m.type==='rtc-ice'&&m.candidate){if(pc&&pc.remoteDescription){try{await pc.addIceCandidate(m.candidate)}catch{}}else pendingIce.push(m.candidate)}
+ };
+ socket.onclose=()=>{active=false;$('start').disabled=true;$('calibrate').disabled=true;closePeer();status('Disconnected. Reconnect to continue.');};
+ socket.onerror=()=>status('Connection failed. Check Tailscale and the PC server.');
+};
+async function start(){
+ if(!socket||socket.readyState!==WebSocket.OPEN){status('Connect to the PC first.');return;}
+ try{
+  if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+   const permission=await DeviceOrientationEvent.requestPermission();if(permission!=='granted'){status('Motion permission was not granted.');return;}
+  }
+  if(!('DeviceOrientationEvent'in window)){status('This browser does not support device orientation.');return;}
+  window.addEventListener('deviceorientation',onOrientation,true);active=true;$('start').disabled=true;$('calibrate').disabled=false;
+  send({type:'phone-status',message:'Phone gyro tracking started.'});status('Gyro active · waiting for PC video stream.');
+ }catch(e){status('Could not start tracking: '+e.message);}
+}
+function onOrientation(e){
+ if(!active||e.alpha==null||e.beta==null||e.gamma==null)return;
+ const now=performance.now();if(now-lastSend<30)return;lastSend=now;
+ const angle=(screen.orientation&&Number.isFinite(screen.orientation.angle))?screen.orientation.angle:(Number.isFinite(window.orientation)?window.orientation:0);
+ send({type:'sensor',alpha:e.alpha,beta:e.beta,gamma:e.gamma,screenAngle:angle});
+}
+$('start').onclick=start;
+$('calibrate').onclick=()=>{send({type:'calibrate'});status('Forward direction recalibrated.');};
+$('full').onclick=()=>{if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&active)status('Keep the viewer visible for reliable tracking and video.');});
+</script></body></html>

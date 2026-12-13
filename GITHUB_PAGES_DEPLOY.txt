@@ -1,0 +1,2 @@
+ELARION GitHub Upload v01
+Static deployment root. Upload the contents of this folder to repository root.
