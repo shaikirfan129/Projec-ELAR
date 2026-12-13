@@ -1,0 +1,2 @@
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+export function createPickup(scene){const material=new THREE.MeshStandardMaterial({color:0x7cf5ff,emissive:0x20cde8,emissiveIntensity:2,metalness:.25,roughness:.2});const orb=new THREE.Mesh(new THREE.IcosahedronGeometry(.48,1),material);orb.position.set(2,1,15.5);orb.castShadow=true;scene.add(orb);const light=new THREE.PointLight(0x46dfff,2.2,8);light.position.copy(orb.position);scene.add(light);return{orb,light,collected:false};}
