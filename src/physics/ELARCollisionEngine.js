@@ -96,6 +96,12 @@ export class ELARCollisionEngine {
     controller.setPlayerCapsuleDebug(false);
     controller.setDynamicBodyDebug(false);
 
+    // Controller capsule origin is offset above the ground by its support height.
+    // TerrainCollision.findSpawn() returns the ground point, so lift the capsule.
+    const capsuleSpawn = this.spawn.clone();
+    capsuleSpawn.y += controller.getCapsuleGroundHeight();
+    controller.reset(capsuleSpawn);
+
     this.ready = true;
     this.syncPlayerAnchor();
     this.onStatus('Capsule collision engine ready · static terrain BVH active.');
@@ -161,7 +167,9 @@ export class ELARCollisionEngine {
   reset(position = this.spawn) {
     if (!this.controller || !position) return;
     this.controller.setInput({ moveX: 0, moveY: 0, jump: false, shift: false });
-    this.controller.reset(position.clone());
+    const capsulePosition = position.clone();
+    capsulePosition.y += this.controller.getCapsuleGroundHeight();
+    this.controller.reset(capsulePosition);
     this.syncPlayerAnchor();
   }
 
