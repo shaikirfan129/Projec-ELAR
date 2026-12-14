@@ -4,12 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#101a22">
-  <title>Project ELARION · GitHub Upload v01</title>
+  <title>Project ELARION · Collision Engine Rebuild</title>
   <link rel="stylesheet" href="./src/ui/style.css">
   <script type="importmap">
     {
       "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/": "https://cdn.jsdelivr.net/npm/three@0.160.0/",
+        "three-player-controller": "https://cdn.jsdelivr.net/npm/three-player-controller@0.6.3/dist/index.mjs",
+        "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/build/index.module.js"
       }
     }
   </script>
@@ -17,15 +20,15 @@
 <body>
   <div id="game"></div>
   <div id="top">
-    <div id="status" class="panel"><strong>PROJECT ELARION · GITHUB UPLOAD v01</strong><br><span id="coords">Loading world…</span><br><span id="perf">FPS: --</span></div>
+    <div id="status" class="panel"><strong>PROJECT ELARION · COLLISION ENGINE REBUILD</strong><br><span id="coords">Loading world…</span><br><span id="perf">FPS: --</span></div>
     <div id="actions"><button id="gyroBtn">Gyro: OFF</button><button id="resetBtn">Reset View</button><button id="switchSetBtn" type="button">Set: ELARION Island</button></div>
   </div>
-  <div id="hint" class="panel">Tropical island · WASD / joystick: move · Mouse / swipe / gyro: look</div>
+  <div id="hint" class="panel">Island exploration · WASD / joystick: move · Mouse / swipe / gyro: look · Space / JUMP: jump</div>
   <div id="lookArea" aria-label="Drag here to look around"></div>
   <div id="crosshair"></div>
   <div id="leftPad"><div id="stick"></div></div>
   <div id="rightControls"><button id="jumpBtn">JUMP</button><button id="interactBtn">PICK UP</button></div>
-  <div id="message">Project ELARION v1.3 · Explore the authored island model.</div>
+  <div id="message">Project ELARION · Initializing capsule collision engine…</div>
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>
