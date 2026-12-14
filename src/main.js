@@ -27,7 +27,7 @@ try {
   const player = createPlayer(scene);
   player.position.copy(activeModel.spawn);
 
-  const controls = new Controls(camera, player, say);
+  const controls = new Controls(camera, player, say, scene, renderer);
   await controls.setTerrain(activeModel.terrain, activeModel.spawn);
 
   const settings = new SettingsManager(controls);
