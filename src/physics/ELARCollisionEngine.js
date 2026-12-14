@@ -42,6 +42,11 @@ export class ELARCollisionEngine {
     const proxyMesh = new THREE.Mesh(this.proxyGeometry, this.proxyMaterial);
     proxyMesh.position.y = 0.9;
     this.proxyModel.add(proxyMesh);
+    // Empty clips keep the upstream animation state machine initialized while
+    // ELAR continues to render its own placeholder avatar.
+    const proxyAnimations = ['idle', 'walk', 'run', 'jump'].map(name =>
+      new THREE.AnimationClip(name, 1, [])
+    );
 
     const controller = new playerController();
     this.controller = controller;
@@ -65,7 +70,11 @@ export class ELARCollisionEngine {
       initPos: this.spawn.clone(),
       playerModelConfig: {
         model: this.proxyModel,
-        animations: [],
+        animations: proxyAnimations,
+        idleAnim: 'idle',
+        walkAnim: 'walk',
+        runAnim: 'run',
+        jumpAnim: 'jump',
         scale: 0.01,
         capsuleRadiusRatio: 1,
         speed: 520,
