@@ -27,8 +27,8 @@ try {
   const player = createPlayer(scene);
   player.position.copy(activeModel.spawn);
 
-  const controls = new Controls(camera, player, say);
-  controls.setTerrain(activeModel.terrain, activeModel.spawn);
+  const controls = new Controls(camera, player, say, scene, renderer);
+  await controls.setTerrain(activeModel.terrain, activeModel.spawn);
 
   const settings = new SettingsManager(controls);
 
@@ -52,7 +52,7 @@ try {
       if (result) {
         activeModel = result;
         switchSetBtn.textContent = `Set: ${result.name}`;
-        controls.setTerrain(result.terrain, result.spawn);
+        await controls.setTerrain(result.terrain, result.spawn);
         say(`${result.name} loaded. Ground collision and terrain boundaries active. Walkable slopes up to 48°.`);
       }
     } catch (error) {
