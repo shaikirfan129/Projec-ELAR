@@ -5,7 +5,7 @@
 - Target branch: `feature/three-player-controller-collision`
 - Base branch: `main`
 - Upstream: https://github.com/hh-hang/three-player-controller
-- Upstream version/tag: `v0.6.3`
+- Upstream version/tag: `v0.6.3` (commit `ec937aceb824f243b5f2c74406d33db8e21e5cc8`)
 - Upstream licence: MIT
 - ELAR Three.js version: `0.160.0`
 - Integration approach: browser-native ES modules via import map; no React or Vite migration.
@@ -52,7 +52,7 @@ The upstream collider builder supports excluding objects with `userData.excludeF
 
 ## Dependency resolution
 
-The upstream repository's current v0.6.3 release has API features needed here, including external camera ownership and programmatic `setInput()`. The older npm/jsDelivr listing may expose v0.6.2, which does not include the same `manageCamera` integration contract. This branch therefore points the import map at the pinned GitHub v0.6.3 source through esm.sh, externalizing `three` and `three-mesh-bvh`.
+The upstream repository's current v0.6.3 release has API features needed here, including external camera ownership and programmatic `setInput()`. The older npm/jsDelivr listing may expose v0.6.2, which does not include the same `manageCamera` integration contract. This branch therefore points the import map at the pinned GitHub release commit source through esm.sh, externalizing `three` and `three-mesh-bvh`.
 
 The import map keeps the existing Three.js 0.160.0 module identity. The upstream package declares Three.js >=0.159.0 and three-mesh-bvh >=0.7.8 as peer dependencies. The chosen BVH version is 0.8.3.
 
