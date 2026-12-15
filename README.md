@@ -112,7 +112,7 @@ The included GLB is a static authored model. It is loaded directly at runtime, s
 
 
 ## Environment model sets
-Use the **Switch Set** button in the top controls to cycle through the four included GLB environments. Model switching is currently a visual scene swap. Terrain collision, slope climbing, and model-specific spawn locations are not yet implemented.
+Use the **Switch Set** button in the top controls to cycle through the three catalogued playable environment sets: ELARION Island, Old Factory and Wuhu Island. The separate ELAR terrain-geometry GLB is catalogued for inspection but is not included in the playable switcher until its orientation and collision behavior are validated.
 
 
 ## Terrain collision update
