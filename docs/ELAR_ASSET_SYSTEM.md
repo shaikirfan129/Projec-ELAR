@@ -10,28 +10,28 @@ ELAR owns its asset lifecycle rather than depending on one third-party loader pa
 
 ## Architecture
 
-- \`AssetCatalog.js\`: stable asset IDs and source metadata.
-- \`AssetValidator.js\`: rejects malformed or unsupported descriptors before loading.
-- \`AssetManager.js\`: loader configuration, in-flight sharing, source cache, instance leases, reference counting, LRU trimming and disposal.
-- \`AssetDiagnostics.js\`: mesh, material, geometry, vertex, triangle and bounds report.
-- \`ModelSetManager.js\`: environment-specific transforms and terrain collision; delegates loading and ownership to AssetManager.
+- `AssetCatalog.js`: stable asset IDs and source metadata.
+- `AssetValidator.js`: rejects malformed or unsupported descriptors before loading.
+- `AssetManager.js`: loader configuration, in-flight sharing, source cache, instance leases, reference counting, LRU trimming and disposal.
+- `AssetDiagnostics.js`: mesh, material, geometry, vertex, triangle and bounds report.
+- `ModelSetManager.js`: environment-specific transforms and terrain collision; delegates loading and ownership to AssetManager.
 
 The cached GLTF is the source asset. Each acquire operation returns a cloned scene. Skinned meshes receive independent skeletons through SkeletonUtils, while immutable geometry and materials are shared to reduce memory use. Releasing a lease removes only that instance and its skeleton texture. The cached source GPU resources are disposed only when the cache evicts the entry or the manager is disposed and no leases remain.
 
 ## Add an asset
 
-1. Put the asset under \`assets/models/\`.
-2. Add a stable entry to \`src/assets/AssetCatalog.js\`.
-3. Use a lowercase stable ID such as \`character.ravi\` or \`environment.elarion-island\`.
+1. Put the asset under `assets/models/`.
+2. Add a stable entry to `src/assets/AssetCatalog.js`.
+3. Use a lowercase stable ID such as `character.ravi` or `environment.elarion-island`.
 4. Record source/license, category, tags, scale policy and later LOD/collision/rig metadata.
-5. Inspect the asset with \`inspectObject3D()\`.
+5. Inspect the asset with `inspectObject3D()`.
 6. Test on desktop and Android before marking it mobile-ready or playable.
 
 Do not treat a visually loaded model as proof that its collision, scale, origin, rig or license is correct.
 
 ## Loading example
 
-\`\`\`js
+```js
 import { AssetManager } from './assets/AssetManager.js';
 const assets = new AssetManager({
   onProgress: ({ id, percent }) => console.info('Asset progress', id, percent)
@@ -40,7 +40,7 @@ const lease = await assets.acquire('environment.elarion-island');
 scene.add(lease.root);
 // Later, when the instance is no longer used:
 lease.release();
-\`\`\`
+```
 
 ## Current limits
 
