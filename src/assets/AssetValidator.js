@@ -17,6 +17,6 @@ export function validateAssetDescriptor(asset) {
 
 export function assertValidAssetDescriptor(asset) {
   const errors = validateAssetDescriptor(asset);
-  if (errors.length) throw new Error(\`Invalid asset "\${asset?.id ?? 'unknown'}": \${errors.join(' ')}\`);
+  if (errors.length) throw new Error(`Invalid asset "${asset?.id ?? 'unknown'}": ${errors.join(' ')}`);
   return asset;
 }
