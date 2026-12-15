@@ -21,7 +21,13 @@ try {
   const { scene, camera, renderer } = createScene();
 
   const world = buildWorld(scene);
-  const modelSets = new ModelSetManager(scene);
+  const modelSets = new ModelSetManager(scene, {
+    assetOptions: {
+      onProgress: ({ id, percent }) => {
+        if (percent !== null) say(`Loading ${id}: ${percent}%`);
+      }
+    }
+  });
   let activeModel = await modelSets.load(0);
   console.info('Loaded environment set:', activeModel?.name);
   if (activeModel?.report) console.info('ELAR asset diagnostics:', activeModel.report);
