@@ -99,9 +99,9 @@ export class AssetManager {
     try {
       const gltf = await entry.promise;
       if (this.disposed) throw new Error('AssetManager was disposed while loading.');
+      const root = cloneSkeleton(gltf.scene);
       entry.refs++;
       entry.lastUsed = Date.now();
-      const root = cloneSkeleton(gltf.scene);
       root.name = options.instanceName ?? descriptor.name;
       root.userData.assetId = descriptor.id;
       root.userData.assetUrl = url;
@@ -163,8 +163,10 @@ export class AssetManager {
   }
 
   disposeEntry(entry) {
-    if (entry.refs > 0) return false;
+    if (entry.refs > 0 || entry.disposed) return false;
+    entry.disposed = true;
     if (entry.gltf) disposeGLTF(entry.gltf);
+    entry.gltf = null;
     this.cache.delete(entry.key);
     return true;
   }
