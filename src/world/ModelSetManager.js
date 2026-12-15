@@ -1,18 +1,21 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 import { TerrainCollision } from './TerrainCollision.js';
+import { AssetManager } from '../assets/AssetManager.js';
+import { inspectObject3D } from '../assets/AssetDiagnostics.js';
 
 export const MODEL_SETS = [
-  { id: 'elarion', name: 'ELARION Island', file: 'ELARION_Island_v1.glb', targetSize: 48 },
-  { id: 'factory', name: 'Old Factory', file: 'Old_Factory_Free.glb', targetSize: 38 },
-  { id: 'rome', name: 'Rome Riverside', file: 'Rome_River_Side.glb', targetSize: 38 }
+  { id: 'elarion', name: 'ELARION Island', assetId: 'environment.elarion-island', targetSize: 48 },
+  { id: 'factory', name: 'Old Factory', assetId: 'environment.old-factory', targetSize: 38 },
+  { id: 'wuhu', name: 'Wuhu Island', assetId: 'environment.wuhu-island', targetSize: 48 }
 ];
 
 export class ModelSetManager {
-  constructor(scene) {
+  constructor(scene, options = {}) {
     this.scene = scene;
-    this.loader = new GLTFLoader();
+    this.assets = options.assetManager ?? new AssetManager(options.assetOptions);
+    this.ownsAssetManager = !options.assetManager;
     this.current = null;
+    this.currentLease = null;
     this.terrain = null;
     this.currentIndex = 0;
     this.loading = false;
@@ -23,25 +26,27 @@ export class ModelSetManager {
     this.loading = true;
     const safeIndex = (index + MODEL_SETS.length) % MODEL_SETS.length;
     const config = MODEL_SETS[safeIndex];
+    let lease = null;
+    let nextTerrain = null;
 
     try {
-      const url = new URL(`../../assets/models/${encodeURIComponent(config.file)}`, import.meta.url).href;
-      const gltf = await new Promise((resolve, reject) => {
-        this.loader.load(url, resolve, undefined, reject);
+      lease = await this.assets.acquire(config.assetId, {
+        instanceName: `Environment_${config.id}`
       });
-
-      const root = gltf.scene;
-      root.name = `Environment_${config.id}`;
+      const root = lease.root;
       root.updateMatrixWorld(true);
 
-      // Fit model to a consistent playable presentation footprint.
+      // Fit the visual environment to ELAR's current prototype world scale.
       let box = new THREE.Box3().setFromObject(root);
       const size = new THREE.Vector3();
       const center = new THREE.Vector3();
       box.getSize(size);
       box.getCenter(center);
       const horizontal = Math.max(size.x, size.z);
-      if (horizontal > 0) root.scale.setScalar(config.targetSize / horizontal);
+      if (!Number.isFinite(horizontal) || horizontal <= 0) {
+        throw new Error(`Environment "${config.name}" has invalid or empty bounds.`);
+      }
+      root.scale.setScalar(config.targetSize / horizontal);
       root.updateMatrixWorld(true);
 
       box = new THREE.Box3().setFromObject(root);
@@ -51,46 +56,63 @@ export class ModelSetManager {
       root.position.y -= box.min.y;
       root.updateMatrixWorld(true);
 
-      root.traverse(obj => {
-        if (!obj.isMesh) return;
-        obj.castShadow = true;
-        obj.receiveShadow = true;
-        if (obj.material) {
-          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-          mats.forEach(mat => {
-            if (mat) {
-              mat.needsUpdate = true;
-              if ('envMapIntensity' in mat) mat.envMapIntensity = 0.8;
-            }
-          });
+      root.traverse(object => {
+        if (!object.isMesh) return;
+        object.castShadow = true;
+        object.receiveShadow = true;
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        for (const material of materials) {
+          if (!material) continue;
+          material.needsUpdate = true;
+          if ('envMapIntensity' in material) material.envMapIntensity = 0.8;
         }
       });
 
-      const nextTerrain = new TerrainCollision(root, {
+      const report = inspectObject3D(root);
+      report.animations = lease.animations.length;
+      nextTerrain = new TerrainCollision(root, {
         maxSlopeDegrees: 48,
         maxStepHeight: 0.9,
         playerRadius: 0.45
       });
       const spawn = nextTerrain.findSpawn(new THREE.Vector3(0, 0, 0));
-
-      if (this.current) {
-        this.scene.remove(this.current);
-        this.terrain?.dispose();
-        this.disposeObject(this.current);
+      if (!spawn || !Number.isFinite(spawn.y)) {
+        throw new Error(`Could not find a valid spawn position for "${config.name}".`);
       }
+
+      // Keep the previous environment alive until the replacement has loaded,
+      // been inspected and produced a terrain/spawn adapter successfully.
+      const previousRoot = this.current;
+      const previousLease = this.currentLease;
+      const previousTerrain = this.terrain;
+      this.scene.add(root);
       this.current = root;
+      this.currentLease = lease;
       this.terrain = nextTerrain;
       this.currentIndex = safeIndex;
-      this.scene.add(root);
+      lease = null;
+      nextTerrain = null;
+
+      if (previousRoot) this.scene.remove(previousRoot);
+      previousTerrain?.dispose();
+      previousLease?.release();
+
       return {
+        id: config.id,
+        assetId: config.assetId,
         name: config.name,
         index: safeIndex,
         count: MODEL_SETS.length,
         object: root,
-        bounds: nextTerrain.bounds,
-        terrain: nextTerrain,
-        spawn
+        bounds: this.terrain.bounds,
+        terrain: this.terrain,
+        spawn,
+        report
       };
+    } catch (error) {
+      nextTerrain?.dispose();
+      lease?.release();
+      throw error;
     } finally {
       this.loading = false;
     }
@@ -100,18 +122,17 @@ export class ModelSetManager {
     return this.load((this.currentIndex + 1) % MODEL_SETS.length);
   }
 
-  disposeObject(root) {
-    root.traverse(obj => {
-      if (!obj.isMesh) return;
-      obj.geometry?.dispose();
-      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-      mats.forEach(mat => {
-        if (!mat) return;
-        for (const key of ['map','normalMap','roughnessMap','metalnessMap','emissiveMap','aoMap','alphaMap']) {
-          mat[key]?.dispose?.();
-        }
-        mat.dispose?.();
-      });
-    });
+  getAssetStats() {
+    return this.assets.getStats();
+  }
+
+  dispose() {
+    if (this.current) this.scene.remove(this.current);
+    this.terrain?.dispose();
+    this.currentLease?.release();
+    this.current = null;
+    this.currentLease = null;
+    this.terrain = null;
+    if (this.ownsAssetManager) this.assets.dispose();
   }
 }

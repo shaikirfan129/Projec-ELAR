@@ -1,12 +1,14 @@
-# ELARION Environment Model Sets
+# ELAR Environment Assets
 
-The in-game **Switch Set** button cycles through these supplied environment assets:
+The current repository contains these GLB files:
 
-1. `ELARION_Island_v1.glb` — original ELARION island
-2. `Alcatraz_Island.glb` — extracted from the supplied `alcatraz.zip`
-3. `Old_Factory_Free.glb` — supplied standalone GLB
-4. `Rome_River_Side.glb` — supplied standalone GLB
+| File | Catalogue ID | Purpose |
+|---|---|---|
+| `ELARION_Island_v1.glb` | `environment.elarion-island` | Default authored island environment |
+| `Old_Factory_Free.glb` | `environment.old-factory` | Alternate environment |
+| `wuhu_island_-_wii_sports_resort.glb` | `environment.wuhu-island` | Alternate/reference island |
+| `ELAR_Island_Terrain_Geometry_v1(1).glb` | `environment.elar-terrain-geometry` | Terrain geometry reference; not in playable switcher yet |
 
-The loader scales each model to a consistent approximate horizontal footprint and centers it on the world origin.
+Asset IDs, source URLs, categories, tags, target sizes and license notes are maintained in `src/assets/AssetCatalog.js`.
 
-Important: these are imported visual environment models. Their source assets do not provide a common walkable collision surface. Terrain-aware player movement, slope climbing, and per-environment spawn placement remain a separate physics task. The Switch Set button changes the displayed environment; it does not claim that every model is currently walkable.
+These files are imported visual assets. A model loading successfully does not prove its walkable surface, collision, spawn location, orientation, scale, rig or redistribution rights. Validate each asset in the running game before marking it production-ready. Check the original source license before redistributing third-party assets.
