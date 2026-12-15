@@ -24,6 +24,9 @@ try {
   const modelSets = new ModelSetManager(scene);
   let activeModel = await modelSets.load(0);
   console.info('Loaded environment set:', activeModel?.name);
+  if (activeModel?.report) console.info('ELAR asset diagnostics:', activeModel.report);
+  console.info('ELAR asset cache:', modelSets.getAssetStats());
+  addEventListener('pagehide', () => modelSets.dispose(), { once: true });
   const player = createPlayer(scene);
   player.position.copy(activeModel.spawn);
 
@@ -53,6 +56,8 @@ try {
         activeModel = result;
         switchSetBtn.textContent = `Set: ${result.name}`;
         controls.setTerrain(result.terrain, result.spawn);
+        console.info('ELAR asset diagnostics:', result.report);
+        console.info('ELAR asset cache:', modelSets.getAssetStats());
         say(`${result.name} loaded. Ground collision and terrain boundaries active. Walkable slopes up to 48°.`);
       }
     } catch (error) {
