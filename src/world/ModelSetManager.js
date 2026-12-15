@@ -69,6 +69,7 @@ export class ModelSetManager {
       });
 
       const report = inspectObject3D(root);
+      report.animations = lease.animations.length;
       nextTerrain = new TerrainCollision(root, {
         maxSlopeDegrees: 48,
         maxStepHeight: 0.9,
