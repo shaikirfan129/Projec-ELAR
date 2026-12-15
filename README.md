@@ -23,7 +23,14 @@ Project_ELAR_Modular_v01.3/
 │       └── README.md
 ├── docs/
 │   └── index_v08_original_backup.html
+├── docs/
+│   └── ELAR_ASSET_SYSTEM.md
 ├── src/
+│   ├── assets/
+│   │   ├── AssetCatalog.js
+│   │   ├── AssetValidator.js
+│   │   ├── AssetManager.js
+│   │   └── AssetDiagnostics.js
 │   ├── controls/
 │   ├── core/
 │   ├── interaction/
@@ -110,3 +117,10 @@ Use the **Switch Set** button in the top controls to cycle through the four incl
 
 ## Terrain collision update
 Each loaded environment now builds a raycast-based walkable-surface adapter from its GLB meshes. The player spawns on a sampled walkable surface, follows walkable slopes up to 48 degrees, is blocked by unsupported gaps and terrain bounds, and lands on the sampled surface after jumping. This is mesh-derived collision rather than a baked physics collider; decorative horizontal meshes may also be treated as walkable, so each asset still needs in-game validation.
+
+
+## ELAR Asset Management System (Phase 1)
+
+ELAR now has a project-owned asset lifecycle layer in `src/assets/`. It provides stable asset IDs, descriptor validation, GLB/glTF loading, shared in-flight requests, source caching, independent scene/skeleton instances, progress callbacks, reference counting, cache trimming and explicit GPU-resource cleanup. Environment switching uses this system through `ModelSetManager`.
+
+Start with [docs/ELAR_ASSET_SYSTEM.md](docs/ELAR_ASSET_SYSTEM.md) for architecture, usage, mobile constraints and the planned production phases. Phase 1 intentionally focuses on GLB/glTF; audio, HDR, fonts, LOD streaming, collision proxies and persistent browser caching are not yet implemented.
