@@ -31,7 +31,7 @@ export class ModelSetManager {
 
     try {
       lease = await this.assets.acquire(config.assetId, {
-        instanceName: \`Environment_\${config.id}\`
+        instanceName: `Environment_${config.id}`
       });
       const root = lease.root;
       root.updateMatrixWorld(true);
@@ -44,7 +44,7 @@ export class ModelSetManager {
       box.getCenter(center);
       const horizontal = Math.max(size.x, size.z);
       if (!Number.isFinite(horizontal) || horizontal <= 0) {
-        throw new Error(\`Environment "\${config.name}" has invalid or empty bounds.\`);
+        throw new Error(`Environment "${config.name}" has invalid or empty bounds.`);
       }
       root.scale.setScalar(config.targetSize / horizontal);
       root.updateMatrixWorld(true);
@@ -77,7 +77,7 @@ export class ModelSetManager {
       });
       const spawn = nextTerrain.findSpawn(new THREE.Vector3(0, 0, 0));
       if (!spawn || !Number.isFinite(spawn.y)) {
-        throw new Error(\`Could not find a valid spawn position for "\${config.name}".\`);
+        throw new Error(`Could not find a valid spawn position for "${config.name}".`);
       }
 
       // Keep the previous environment alive until the replacement has loaded,
