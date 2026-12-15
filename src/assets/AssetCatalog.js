@@ -52,6 +52,6 @@ export const ASSET_CATALOG = Object.freeze({
 
 export function getAssetDescriptor(id) {
   const asset = ASSET_CATALOG[id];
-  if (!asset) throw new Error(\`Unknown ELAR asset: \${id}\`);
+  if (!asset) throw new Error(`Unknown ELAR asset: ${id}`);
   return asset;
 }
