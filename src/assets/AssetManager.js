@@ -139,7 +139,7 @@ export class AssetManager {
           this.onProgress?.(progress);
           options.onProgress?.(progress);
         },
-        error => reject(new Error(\`Failed to load \${entry.descriptor.name} (\${entry.url}): \${error?.message ?? error}\`))
+        error => reject(new Error(`Failed to load ${entry.descriptor.name} (${entry.url}): ${error?.message ?? error}`))
       );
     });
   }
