@@ -116,7 +116,10 @@ export class AssetManager {
       this.activeLeases.add(lease);
       return lease;
     } catch (error) {
-      if (entry.refs === 0 && !entry.gltf) this.cache.delete(key);
+      if (entry.refs === 0) {
+        if (entry.gltf) this.disposeEntry(entry);
+        else this.cache.delete(key);
+      }
       throw error;
     }
   }
@@ -154,6 +157,7 @@ export class AssetManager {
       entry.refs = Math.max(0, entry.refs - 1);
       entry.lastUsed = Date.now();
       if (this.disposed && entry.refs === 0) this.disposeEntry(entry);
+      else this.trim();
     }
     return true;
   }
